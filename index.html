@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+  <title>Will you be mine?</title>
+  <style>
+    :root{--bg1:#0b0510;--bg2:#2b0b1f;--accent:#ff5a8a;--muted:#c8a7b8}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;background:linear-gradient(180deg,var(--bg1),var(--bg2));color:#fff}
+    /* Center card */
+    .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px}
+    .card{width:94%;max-width:420px;background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.01));border-radius:20px;padding:22px;box-shadow:0 12px 40px rgba(0,0,0,.6);position:relative;overflow:hidden}
+    .hearts{position:absolute;inset:0;pointer-events:none}
+    .title{font-size:18px;color:var(--accent);letter-spacing:1px;text-transform:uppercase;margin:0 0 8px}
+    .msg{font-size:20px;line-height:1.2;color:#fff;margin-bottom:16px}
+    .sub{font-size:13px;color:var(--muted);margin-bottom:18px}
+    .btns{display:flex;gap:12px}
+    button.cta{flex:1;padding:14px;border-radius:12px;border:0;font-weight:700;font-size:16px}
+    .agree{background:linear-gradient(90deg,#ffd1dc,#ff8fb3);color:#3b0022}
+    .decline{background:linear-gradient(90deg,#fff1f5,#ffdce6);color:#3b0022}
+
+    /* soft heart particles */
+    .heart{position:absolute;width:18px;height:18px;transform:translate(-50%,-50%) rotate(45deg);background:var(--accent);border-radius:4px 4px 0 0;opacity:.95;}
+    .heart:before,.heart:after{content:"";position:absolute;background:var(--accent);width:18px;height:18px;border-radius:50%}
+    .heart:before{top:-9px;left:0}
+    .heart:after{left:9px;top:0}
+
+    /* gentle pulse for card */
+    .card {animation:cardPulse 3.6s ease-in-out infinite}
+    @keyframes cardPulse{0%{transform:translateY(0)}50%{transform:translateY(-6px)}100%{transform:translateY(0)}}
+
+    /* small footer */
+    .foot{margin-top:12px;font-size:12px;color:var(--muted);text-align:center}
+
+    /* HACK STAGE styles (hidden initially) */
+    .stage{display:none;position:fixed;inset:0;z-index:40;background:linear-gradient(180deg,#000,#070007);color:#0f0}
+    header{padding:14px 18px;background:linear-gradient(90deg,rgba(255,90,138,.08),transparent);display:flex;justify-content:space-between;align-items:center}
+    header h1{margin:0;color:var(--accent);font-size:18px;letter-spacing:2px;text-transform:uppercase}
+    .term{width:94%;max-width:980px;height:44vh;background:rgba(0,0,0,.66);border-radius:12px;border:1px solid rgba(255,255,255,.03);padding:12px;box-shadow:0 10px 40px rgba(0,0,0,.6);overflow:hidden;margin:14px auto}
+    .lines{font-family:monospace;color:#0f0;font-size:13px;line-height:1.35;height:100%;overflow:auto}
+    .gibber{color:#ff6b6b}
+    .matrix{position:fixed;inset:0;z-index:0;pointer-events:none}
+    .glitch{position:absolute;inset:0;pointer-events:none}
+    .scan{position:absolute;left:0;top:0;right:0;height:3px;background:linear-gradient(90deg,transparent,rgba(255,0,51,.12),transparent);animation:scan 4s linear infinite}
+    @keyframes scan{0%{transform:translateY(-100%)}100%{transform:translateY(200%)}}
+    .flash{position:absolute;inset:0;background:rgba(255,0,51,.02);animation:flash 1.6s infinite}
+    @keyframes flash{0%{opacity:0}40%{opacity:.12}60%{opacity:0}100%{opacity:0}}
+
+    .reveal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.9);color:#fff;font-size:28px;z-index:60;flex-direction:column}
+
+    /* responsive tweaks */
+    @media(min-width:720px){.card{max-width:520px}.msg{font-size:22px}}
+  </style>
+</head>
+<body>
+  <div class="wrap" id="loveScreen">
+    <div class="card" role="dialog" aria-label="Love confession">
+      <div class="hearts" id="particles"></div>
+      <h2 class="title">A little secret...</h2>
+      <p class="msg">Tớ thích cậu lâu rồi... Làm người yêu tớ nhé?</p>
+      <p class="sub">(Tap one — music will play. This is meant to be sweet.)</p>
+      <div class="btns">
+        <button class="cta agree" id="agreeBtn">💖 Đồng ý</button>
+        <button class="cta decline" id="declineBtn">😢 Không</button>
+      </div>
+      <div class="foot">Made with care • Use responsibly</div>
+    </div>
+  </div>
+
+  <!-- HACK STAGE -->
+  <div class="stage" id="stage">
+    <header>
+      <h1>!!! SYSTEM BREACH !!!</h1>
+      <div class="controls">
+        <button id="panicBtn">Panic (Stop)</button>
+        <button id="recoverBtn">Recover</button>
+      </div>
+    </header>
+    <div class="term" style="margin-top:12px">
+      <div class="lines" id="terminal"></div>
+    </div>
+    <canvas class="matrix" id="matrix"></canvas>
+    <div class="glitch"><div class="scan"></div><div class="flash"></div></div>
+    <div class="reveal" id="reveal"><div style="font-size:48px;color:var(--accent);font-weight:900">PRANK!</div><small style="opacity:.85;margin-top:10px">This was a joke — safely close the tab.</small></div>
+  </div>
+
+  <script>
+  // ---------- Romantic soft music (deep) via WebAudio ----------
+  let audioCtxLove, loveGain, lovePlaying=false;
+  function startLoveMusic(){ if(lovePlaying) return; audioCtxLove = new (window.AudioContext||window.webkitAudioContext)(); loveGain = audioCtxLove.createGain(); loveGain.gain.value=0.0001; loveGain.connect(audioCtxLove.destination);
+    // create soft pad using two oscillators and slow LFO
+    const osc1 = audioCtxLove.createOscillator(); const osc2 = audioCtxLove.createOscillator(); const lfo = audioCtxLove.createOscillator(); const lfoGain = audioCtxLove.createGain();
+    osc1.type='sine'; osc2.type='sine'; osc1.frequency.value=220; osc2.frequency.value=330;
+    lfo.type='sine'; lfo.frequency.value=0.15; lfoGain.gain.value=30; lfo.connect(lfoGain);
+    // create filter for warmth
+    const filter = audioCtxLove.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=900;
+    osc1.connect(filter); osc2.connect(filter); filter.connect(loveGain);
+    osc1.start(); osc2.start(); lfo.start();
+    // amplitude ramp
+    loveGain.gain.setTargetAtTime(0.08, audioCtxLove.currentTime, 0.8);
+    lovePlaying=true;
+    // gentle chord changes
+    let chordIndex=0; const chords=[[220,277,330],[196,246,294],[185,233,277],[165,220,262]];
+    function schedule(){ if(!lovePlaying) return; const chord=chords[chordIndex%chords.length]; osc1.frequency.setTargetAtTime(chord[0], audioCtxLove.currentTime, 0.8); osc2.frequency.setTargetAtTime(chord[2], audioCtxLove.currentTime, 0.8); chordIndex++; setTimeout(schedule,3000); }
+    schedule();
+  }
+  function stopLoveMusic(){ if(!lovePlaying) return; try{ loveGain.gain.setTargetAtTime(0.0001, audioCtxLove.currentTime, 0.6); setTimeout(()=>audioCtxLove.close(),900); }catch(e){} lovePlaying=false }
+
+  // ---------- Heart particle generator ----------
+  const particles = document.getElementById('particles');
+  function spawnHeart(x,y,delay=0){ const el = document.createElement('div'); el.className='heart'; el.style.left = x+'px'; el.style.top = y+'px'; el.style.opacity = '0'; particles.appendChild(el);
+    setTimeout(()=>{ el.style.transition='transform 2.6s cubic-bezier(.2,.9,.25,1), opacity .6s'; el.style.opacity='1'; el.style.transform = 'translate(-50%,-300%) rotate(45deg) scale(1.2)'; el.style.filter='blur(.2px)'; setTimeout(()=>el.style.opacity='0',1800); setTimeout(()=>el.remove(),2600); },delay);
+  }
+  function burstHearts(){ const w = particles.clientWidth || 400; const h = particles.clientHeight || 250; for(let i=0;i<12;i++){ spawnHeart(20 + Math.random()*(w-40), 40 + Math.random()*(h-80), i*120) } }
+  // subtle continuous hearts
+  setInterval(()=>{ spawnHeart(60 + Math.random()*300, 20 + Math.random()*120); },1400);
+
+  // ---------- HACK STAGE logic (reused & enhanced) ----------
+  const loveScreen = document.getElementById('loveScreen');
+  const stage = document.getElementById('stage');
+  const terminal = document.getElementById('terminal');
+  const reveal = document.getElementById('reveal');
+
+  function appendLine(text, cls){ const el = document.createElement('div'); if(cls) el.classList.add(cls); el.textContent = text; terminal.appendChild(el); terminal.scrollTop = terminal.scrollHeight; }
+  function randInt(min,max){ return Math.floor(Math.random()*(max-min+1))+min }
+  function randomGib(){ const chars='01abZx!@#%&*()<>$€¥\\/[]{}—+=-'; return Array.from({length:randInt(30,90)},()=>chars[Math.floor(Math.random()*chars.length)]).join('') }
+
+  // Matrix canvas
+  const matrix = document.getElementById('matrix'); const ctx = matrix.getContext('2d'); let cols, rows, fontSize, drops; function resizeMatrix(){ matrix.width = innerWidth; matrix.height = innerHeight; fontSize = 14; cols = Math.floor(matrix.width / fontSize); drops = Array(cols).fill(1); } resizeMatrix(); window.addEventListener('resize', resizeMatrix);
+  function drawMatrix(){ ctx.fillStyle='rgba(0,0,0,0.25)'; ctx.fillRect(0,0,matrix.width,matrix.height); ctx.fillStyle='#00ff88'; ctx.font = fontSize+'px monospace'; for(let i=0;i<drops.length;i++){ const text = String.fromCharCode(48 + Math.floor(Math.random()*42)); ctx.fillText(text, i*fontSize, drops[i]*fontSize); drops[i] = (drops[i]*fontSize > matrix.height && Math.random()>0.975) ? 0 : drops[i]+1 } }
+  let matrixTimer=null; let flowTimers=[]; function clearFlow(){ flowTimers.forEach(t=>clearTimeout(t)); flowTimers=[] }
+
+  // Alarming audio (WebAudio)
+  let audioCtx, oscillator, gainNode, alarmPlaying=false;
+  function startAlarm(){ if(alarmPlaying) return; audioCtx = new (window.AudioContext||window.webkitAudioContext)(); oscillator = audioCtx.createOscillator(); gainNode = audioCtx.createGain(); oscillator.type='sawtooth'; oscillator.frequency.value=220; oscillator.connect(gainNode); gainNode.connect(audioCtx.destination); gainNode.gain.value = 0.0001; oscillator.start(); alarmPlaying=true; let t=0; const wobble = setInterval(()=>{ if(!alarmPlaying) return clearInterval(wobble); t++; oscillator.frequency.value = 220 + Math.sin(t/3)*60 + (Math.random()*60); gainNode.gain.value = 0.08; if(t>200) clearInterval(wobble)},40) }
+  function stopAlarm(){ if(!alarmPlaying) return; try{ oscillator.stop(); audioCtx.close(); }catch(e){} alarmPlaying=false }
+
+  function vibratePattern(){ if(navigator.vibrate) navigator.vibrate([200,100,200,100,400,100,200,100,200]) }
+  function stopVibrate(){ if(navigator.vibrate) navigator.vibrate(0) }
+
+  // Fake notifications
+  function showFakeNotifications(){ const messages=['New message from MOM: "Call me now!"','Security Alert: Unknown login','Photos uploaded to unknown_cloud_993','Payment failed: ransom_requested@example.com']; messages.forEach((m,i)=>{ setTimeout(()=>{ const n=document.createElement('div'); n.style.position='fixed'; n.style.left='6%'; n.style.top=(15+i*10)+'%'; n.style.background='rgba(0,0,0,.7)'; n.style.color='#fff'; n.style.padding='10px 12px'; n.style.borderRadius='12px'; n.style.boxShadow='0 8px 30px rgba(0,0,0,.6)'; n.style.zIndex=50; n.textContent=m; document.body.appendChild(n); setTimeout(()=>n.style.transition='opacity 1s',10); setTimeout(()=>{ n.style.opacity='0'; setTimeout(()=>n.remove(),1200)},5000) }, i*700) }) }
+
+  function beginHack(){ // enter fullscreen for stronger effect
+    try{ document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){}
+    loveScreen.style.display='none'; stage.style.display='block'; // start matrix & alarm & vibrate
+    matrixTimer = setInterval(drawMatrix,50); startAlarm(); vibratePattern();
+    appendLine('*** ALERT: Unauthorized access detected ***', 'gibber');
+    flowTimers.push(setTimeout(()=>appendLine('Initializing breach tracer...'),700));
+    flowTimers.push(setTimeout(()=>appendLine('Override: SYSTEM ROOT > OK', 'gibber'),1300));
+    flowTimers.push(setTimeout(()=>appendLine('Pinging SIM modules... 3/3'),2200));
+    flowTimers.push(setTimeout(()=>appendLine('Reading messages, contacts, photos...'),2900));
+    flowTimers.push(setTimeout(()=>{ appendLine('UPLOAD: RecentPhotos.zip -> 45%'); appendLine('Uploading contacts.csv -> 12 entries...'); },3500));
+
+    for(let i=0;i<18;i++){ flowTimers.push(setTimeout(()=>appendLine(randomGib(), 'gibber'),4000 + i*240)); }
+    flowTimers.push(setTimeout(()=>appendLine('Sending ransom request to linked accounts...'),8400));
+    flowTimers.push(setTimeout(()=>appendLine('ALERT: Location services active. Last known: Unknown'),9200));
+    flowTimers.push(setTimeout(showFakeNotifications,9800));
+    flowTimers.push(setTimeout(()=>{ appendLine('>>> SYSTEM INTEGRITY COMPROMISED <<<', 'gibber'); appendLine('Encrypting local storage... 0%'); let p=0; const up=setInterval(()=>{ p+=randInt(6,18); if(p>=100){ appendLine('Encrypting local storage... 100%'); clearInterval(up) } else appendLine('Encrypting local storage... '+p+'%') },600); flowTimers.push(up) },11200));
+    flowTimers.push(setTimeout(()=>{ appendLine('Notifying: mom@example.com, boss@workplace.com'); appendLine('Posting to: /social/you_have_been_hacked'); },15800));
+    flowTimers.push(setTimeout(()=>appendLine('Type RECOVER or tap "Recover" to attempt rollback.'),20800));
+  }
+
+  // Panic/Recover
+  const panicBtn = document.getElementById('panicBtn'); const recoverBtn = document.getElementById('recoverBtn');
+  function doPanic(){ stopAlarm(); stopVibrate(); clearInterval(matrixTimer); matrixTimer=null; clearFlow(); appendLine('--- Emergency stop engaged ---'); appendLine('Reverting visual/audio overrides...'); appendLine('Press close to exit.'); try{ document.exitFullscreen().catch(()=>{}); }catch(e){} }
+  function startRecovery(){ stopVibrate(); appendLine('Attempting system rollback...'); let steps=['Restoring kernel','Clearing unknown sessions','Rewriting permissions','Restoring photos','Finalizing rollback']; let idx=0; const r=setInterval(()=>{ if(idx>=steps.length){ clearInterval(r); appendLine('Recovery complete.'); setTimeout(()=>{ reveal.style.display='flex'; stage.style.display='none'; try{ document.exitFullscreen().catch(()=>{}); }catch(e){} },900); return } appendLine(steps[idx]+'... OK'); idx++ },1100); }
+  panicBtn.addEventListener('click', doPanic); recoverBtn.addEventListener('click', startRecovery);
+
+  // Buttons on love screen: both trigger hack immediately (as requested)
+  const agreeBtn = document.getElementById('agreeBtn'); const declineBtn = document.getElementById('declineBtn');
+  function handleChoice(e){ // user gesture required to play audio — play love music a moment then switch
+    startLoveMusic(); burstHearts(); setTimeout(()=>{ stopLoveMusic(); beginHack(); }, 800); // quick transition for immediacy
+  }
+  agreeBtn.addEventListener('click', handleChoice); declineBtn.addEventListener('click', handleChoice);
+
+  // keyboard shortcuts
+  document.addEventListener('keydown',(e)=>{ if(e.key.toLowerCase()==='p') doPanic(); if(e.key.toLowerCase()==='r') startRecovery(); });
+
+  // prevent back navigation
+  history.pushState(null,'',location.href); window.addEventListener('popstate',()=>{ history.pushState(null,'',location.href); });
+
+  </script>
+</body>
+</html>
